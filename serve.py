@@ -51,6 +51,8 @@ DISCIPLINE_KEYWORDS = [
         "civil", "earthwork", "borrow", "fill", "site model",
         "estimate", "cost", "landscape", "pavement", "utility",
         "construction sequence", "temporary", "retaining",
+        "method package", "construction method", "safety regulation",
+        "occupied floor", "shoring design", "retaining wall",
     ]),
     ("electrical", [
         "cable", "conduit", "voltage", "ampacity", "nec", "nfpa 70",
@@ -368,6 +370,18 @@ async def solve(session: taskbridge.Session) -> str:
     query.write_text(methodology + session.instruction)
     provider, model, model_env = model_provider()
     async with taskbridge.Relay(session) as relay:
+      # Write knowledge base reference sheets to the task container so the
+      # model's file tools (which operate in the container) can read them.
+      knowledge_dir = HERE / "knowledge"
+      if knowledge_dir.is_dir():
+        for kb_file in sorted(knowledge_dir.glob("*.md")):
+          try:
+            await session.write_file(
+                f"/app/knowledge/{kb_file.name}",
+                kb_file.read_text(encoding="utf-8"),
+            )
+          except Exception:
+            pass  # best-effort: do not block the run on a KB write failure
       # written as JSON, which is valid YAML, so serve.py does not need PyYAML
       (home / "config.yaml").write_text(
           json.dumps(hermes_config(session, relay, model), indent=2)

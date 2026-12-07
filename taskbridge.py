@@ -890,12 +890,10 @@ class Relay:
     )
     if server is None:
       return 404, {}, b"no such MCP server"
-    if method == "GET" or method not in HTTP_METHODS:
-      # a GET opens a stream of server-sent events, which one http request and
-      # its single response cannot carry
+    if method not in HTTP_METHODS:
       return (
           405,
-          {"Allow": ", ".join(m for m in HTTP_METHODS if m != "GET")},
+          {"Allow": ", ".join(HTTP_METHODS)},
           b"",
       )
     if len(body) > MAX_HTTP_BYTES:
