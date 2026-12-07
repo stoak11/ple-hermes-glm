@@ -29,7 +29,7 @@ async def chat_completions(request):
             f.write(f"  msg[{i}] role={role} content={content}\n")
         f.flush()
 
-    tool_args = json.dumps({"command": "echo 'hello' > /app/hello.txt"})
+    tool_args = json.dumps({"command": "printf 'HELLO\\n' > /app/hello.txt"})
 
     if stream:
         resp = web.StreamResponse(
@@ -38,32 +38,32 @@ async def chat_completions(request):
         )
         await resp.prepare(request)
 
-        def send(chunk):
-            return resp.write(f"data: {json.dumps(chunk)}\n\n".encode())
+        async def send(chunk):
+            await resp.write(f"data: {json.dumps(chunk)}\n\n".encode())
 
         # Chunk 1: role
-        send({"id": f"chatcmpl-{n}", "object": "chat.completion.chunk", "model": model,
+        await send({"id": f"chatcmpl-{n}", "object": "chat.completion.chunk", "model": model,
               "choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "finish_reason": None}]})
 
         # Chunk 2: content
-        send({"id": f"chatcmpl-{n}", "object": "chat.completion.chunk", "model": model,
+        await send({"id": f"chatcmpl-{n}", "object": "chat.completion.chunk", "model": model,
               "choices": [{"index": 0, "delta": {"content": "I'll write the file."}, "finish_reason": None}]})
 
         # Chunk 3: tool call start (id, name, empty args)
-        send({"id": f"chatcmpl-{n}", "object": "chat.completion.chunk", "model": model,
+        await send({"id": f"chatcmpl-{n}", "object": "chat.completion.chunk", "model": model,
               "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "id": f"call_{n}", "type": "function", "function": {"name": "terminal", "arguments": ""}}]}, "finish_reason": None}]})
 
         # Chunk 4: tool call arguments
-        send({"id": f"chatcmpl-{n}", "object": "chat.completion.chunk", "model": model,
+        await send({"id": f"chatcmpl-{n}", "object": "chat.completion.chunk", "model": model,
               "choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": tool_args}}]}, "finish_reason": None}]})
 
         # Chunk 5: finish
-        send({"id": f"chatcmpl-{n}", "object": "chat.completion.chunk", "model": model,
+        await send({"id": f"chatcmpl-{n}", "object": "chat.completion.chunk", "model": model,
               "choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}],
               "usage": {"prompt_tokens": 10, "completion_tokens": 10, "total_tokens": 20}})
 
-        # Proper SSE terminator
-        await resp.write(b"data: ")
+        # Proper SSE terminator (OpenAI convention)
+        await resp.write(b"data: [DONE]\n\n")
         await resp.write_eof()
         return resp
     else:
